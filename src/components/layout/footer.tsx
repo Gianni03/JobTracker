@@ -10,7 +10,7 @@ export function Footer() {
           <span className="font-semibold text-foreground">
             Desarrollado por{' '}
             <a
-              href="https://giannipasquinelli-webdev.netlify.app/"
+              href="https://giannipasquinelli.com.ar/"
               target="_blank"
               rel="noopener noreferrer"
               className="transition-all duration-300 hover:text-primary hover:drop-shadow-[0_0_8px_rgba(224,122,95,0.8)]"
