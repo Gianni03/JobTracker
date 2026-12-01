@@ -8,9 +8,42 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { AnalyticsConsentProvider } from '@/components/analytics/analytics-consent-provider';
 import { cn } from '@/lib/utils';
 
+function getSiteUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const vercelProduction = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+
+  if (configured && !configured.includes('localhost')) {
+    return configured;
+  }
+
+  if (vercelProduction) {
+    return `https://${vercelProduction}`;
+  }
+
+  return configured || 'http://localhost:3000';
+}
+
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: 'JobTracker',
   description: 'Gestiona tus postulaciones laborales de forma inteligente',
+  openGraph: {
+    type: 'website',
+    locale: 'es_AR',
+    siteName: 'JobTracker',
+    images: [
+      {
+        url: '/og-image.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'JobTracker: de postulación en postulación, sin perder el hilo.',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    images: ['/og-image.jpg'],
+  },
   icons: {
     icon: [
       { url: '/favicon.ico' },
