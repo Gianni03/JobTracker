@@ -109,3 +109,24 @@ Prior context: the user asked for an in-app usage stats page, no admin role, rea
 - Add `ANALYTICS_ALLOWED_EMAILS` to Vercel Production.
 - Confirm `GA4_PROPERTY_ID`, `GA4_CLIENT_EMAIL` and `GA4_PRIVATE_KEY` in Vercel Production.
 - Merge the PR to deploy to production, then verify `/analytics` with the exact allowlisted email.
+
+### L7 — Bugfix de rangos y métricas (2026-12-01)
+
+- Reporte del usuario: `/analytics` mostraba data incorrecta, sobre todo en
+  “Tráfico y audiencia”, y las secciones de Usuarios/Postulaciones mostraban
+  “No pudimos cargar las métricas”.
+- Causa 1 (GA4): `active1DayUsers`, `active7DayUsers` y `active28DayUsers` son
+  snapshots móviles, no métricas aditivas. Al pedirlas sobre un rango de varios
+  días, GA4 suma los valores diarios. Con 28 días mostraba `1715` en “Activos
+  28 días” en lugar de `9`. Ahora se consultan sobre un solo día (ayer).
+- Causa 2 (GA4): el rango se calculaba con fechas UTC. Ahora se usan fechas
+  relativas (`NdaysAgo`/`yesterday`) que GA4 resuelve en la zona horaria de la
+  propiedad, igual que la UI.
+- Causa 3 (Postulaciones): “En el rango” contaba N+1 días y no coincidía con la
+  serie diaria. Ahora ambas usan la misma ventana de N días (incluye hoy).
+- Causa 4 (Supabase): el entorno donde se veía la página no tenía una
+  `SUPABASE_SERVICE_ROLE_KEY` válida. Con `.env.local` las consultas funcionan;
+  en Vercel hay que cargar la secret key (`sb_secret_...`) y redeployar. En
+  local, reiniciar `pnpm dev` después de cambiar `.env.local`.
+- Checks: `pnpm test` (15 archivos, 88 tests), `pnpm typecheck`, `pnpm lint` y
+  `pnpm build` pasan.

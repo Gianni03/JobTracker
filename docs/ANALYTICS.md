@@ -67,22 +67,49 @@ En Vercel:
 - `GA4_CLIENT_EMAIL`
 - `GA4_PRIVATE_KEY`
 - `ANALYTICS_ALLOWED_EMAILS`
+- `SUPABASE_SERVICE_ROLE_KEY`
 
-`SUPABASE_SERVICE_ROLE_KEY` ya se usa para las métricas de Supabase. Tiene que
-estar configurada **solo del lado servidor** y nunca con prefijo `NEXT_PUBLIC_`.
+`SUPABASE_SERVICE_ROLE_KEY` es obligatoria para las secciones de Usuarios y
+Postulaciones. Tiene que estar configurada **solo del lado servidor** y nunca
+con prefijo `NEXT_PUBLIC_`. Si el proyecto usa las API keys nuevas de Supabase,
+el valor correcto es la secret key (`sb_secret_...`), no la publishable key.
+
+Si cambiás `.env.local` con el servidor de desarrollo corriendo, reinicialo:
+Next.js lee las variables de entorno al arrancar.
 
 ## Definiciones
 
-- **Rango**: 7, 28 o 90 días. Los reportes estándar de GA4 usan días completos
-  (hasta ayer); “activos ahora” sale de Realtime.
-- **Activo (Supabase)**: `last_sign_in_at` dentro del rango.
-- **Inactivo**: sin login dentro del rango, incluyendo cuentas que nunca
+- **Rango (GA4)**: 7, 28 o 90 días completos hasta ayer. Se usan fechas
+  relativas (`NdaysAgo`/`yesterday`) para que GA4 las resuelva con la zona
+  horaria de la propiedad. “Activos ahora” sale de Realtime.
+- **Activos 1d/7d/28d (GA4)**: snapshots móviles al cierre de ayer. No son
+  métricas aditivas: pedirlas sobre varios días hace que GA4 las sume y las
+  infle. El panel las consulta sobre un solo día (ayer).
+- **Activo (Supabase)**: `last_sign_in_at` dentro de una ventana móvil de
+  `range` días que incluye hoy.
+- **Inactivo**: sin login dentro de esa ventana, incluyendo cuentas que nunca
   ingresaron. Esas últimas se muestran aparte.
-- **Nuevo**: `created_at` dentro del rango.
+- **Nuevo**: `created_at` dentro de la ventana móvil de `range` días.
+- **En el rango (Postulaciones)**: fecha de postulación dentro de los últimos
+  `range` días, incluyendo hoy. La serie diaria usa exactamente la misma
+  ventana, así que la suma de las barras coincide con “En el rango”.
 - **Entrevista**: estado `Entrevista` u `Oferta`, o `interview_stage` cargado.
 - **Oferta**: estado `Oferta` u `offer_stage` cargado.
 - **Tasa de entrevistas**: entrevistas / postulaciones.
 - **Tasa de ofertas**: ofertas / entrevistas.
+
+## Ventanas de tiempo
+
+Las tres fuentes no comparten la misma ventana exacta:
+
+- **GA4**: días completos hasta ayer, en la zona horaria de la propiedad.
+- **Supabase Auth**: ventana móvil de 24 h × `range`, incluye hoy. La
+  referencia es la fecha del servidor (UTC en Vercel).
+- **Postulaciones**: fechas de calendario de los últimos `range` días,
+  incluye hoy, con la misma referencia del servidor.
+
+Por eso los totales pueden diferir levemente entre secciones aunque el rango
+seleccionado sea el mismo. La UI muestra la ventana de cada sección.
 
 ## Limitaciones
 

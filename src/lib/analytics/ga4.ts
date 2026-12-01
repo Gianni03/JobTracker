@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { GoogleAuth, type AuthClient } from 'google-auth-library';
+import { buildGa4DateRanges } from './ga4-date-ranges';
 import type { Ga4Overview, Ga4Result, Ga4Totals } from './types';
 
 const ANALYTICS_SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
@@ -119,30 +120,6 @@ function dimension(row: Ga4Row | undefined, index: number): string {
   return row?.dimensionValues?.[index]?.value?.trim() || 'Sin datos';
 }
 
-function formatDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function buildDateRanges(days: number, now = new Date()) {
-  const end = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1),
-  );
-  const start = new Date(end);
-  start.setUTCDate(start.getUTCDate() - (days - 1));
-
-  const previousEnd = new Date(start);
-  previousEnd.setUTCDate(previousEnd.getUTCDate() - 1);
-  const previousStart = new Date(previousEnd);
-  previousStart.setUTCDate(previousStart.getUTCDate() - (days - 1));
-
-  return {
-    start: formatDate(start),
-    end: formatDate(end),
-    previousStart: formatDate(previousStart),
-    previousEnd: formatDate(previousEnd),
-  };
-}
-
 async function fetchTotals(
   config: Ga4Config,
   startDate: string,
@@ -189,7 +166,7 @@ async function loadGa4Overview(
   config: Ga4Config,
   days: number,
 ): Promise<Ga4Overview> {
-  const { start, end, previousStart, previousEnd } = buildDateRanges(days);
+  const { start, end, previousStart, previousEnd } = buildGa4DateRanges(days);
 
   const [
     totals,
@@ -203,8 +180,13 @@ async function loadGa4Overview(
   ] = await Promise.all([
     fetchTotals(config, start, end),
     fetchTotals(config, previousStart, previousEnd),
+    // active1DayUsers/active7DayUsers/active28DayUsers are rolling snapshots,
+    // not additive metrics. GA4 sums the daily values when a multi-day range is
+    // requested, which inflates them (for example, 28 × ~60 instead of ~60).
+    // Querying a single day at the end of the range returns the value as of
+    // yesterday.
     runReport(config, {
-      dateRanges: [{ startDate: start, endDate: end }],
+      dateRanges: [{ startDate: end, endDate: end }],
       metrics: [
         { name: 'active1DayUsers' },
         { name: 'active7DayUsers' },
