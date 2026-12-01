@@ -40,7 +40,10 @@ export function aggregateApplications(
   days: number,
   now = new Date(),
 ): ApplicationMetrics {
-  const cutoffKey = toDateKey(new Date(now.getTime() - days * DAY_MS));
+  const endKey = toDateKey(now);
+  const startKey = toDateKey(
+    new Date(now.getTime() - (days - 1) * DAY_MS),
+  );
 
   const statusCounts = new Map<ApplicationStatus, number>(
     STATUS_ORDER.map((status) => [status, 0]),
@@ -50,7 +53,6 @@ export function aggregateApplications(
   const dailyCounts = new Map<string, number>();
   const userIds = new Set<string>();
 
-  let inRange = 0;
   let interviews = 0;
   let offers = 0;
   let rejected = 0;
@@ -71,8 +73,7 @@ export function aggregateApplications(
     userIds.add(row.user_id);
 
     const date = applicationDate(row);
-    if (date && date >= cutoffKey) {
-      inRange += 1;
+    if (date && date >= startKey && date <= endKey) {
       dailyCounts.set(date, (dailyCounts.get(date) ?? 0) + 1);
     }
 
@@ -110,6 +111,8 @@ export function aggregateApplications(
     const date = toDateKey(new Date(now.getTime() - offset * DAY_MS));
     daily.push({ date, count: dailyCounts.get(date) ?? 0 });
   }
+
+  const inRange = daily.reduce((sum, day) => sum + day.count, 0);
 
   return {
     total,

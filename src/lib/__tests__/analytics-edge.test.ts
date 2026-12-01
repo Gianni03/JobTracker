@@ -118,4 +118,22 @@ describe('aggregateApplications edges', () => {
     expect(metrics.interviews).toBe(1);
     expect(metrics.inRange).toBe(1);
   });
+
+  it('uses one window for inRange and the daily series', () => {
+    const metrics = aggregateApplications(
+      [
+        row({ status: 'Aplicado', date: '2026-10-16' }),
+        row({ status: 'Aplicado', date: '2026-10-17' }),
+        row({ status: 'Aplicado', date: '2026-11-13' }),
+        row({ status: 'Aplicado', date: '2026-11-14' }),
+      ],
+      28,
+      now,
+    );
+
+    const dailyTotal = metrics.daily.reduce((sum, day) => sum + day.count, 0);
+
+    expect(metrics.inRange).toBe(2);
+    expect(dailyTotal).toBe(2);
+  });
 });

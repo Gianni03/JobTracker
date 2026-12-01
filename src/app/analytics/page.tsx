@@ -213,7 +213,7 @@ export default async function AnalyticsPage({
             <h2 className="text-lg font-semibold">Usuarios</h2>
             <p className="text-sm text-muted-foreground">
               Fuente: Supabase Auth. Activo = último inicio de sesión dentro de
-              los últimos {range} días.
+              los últimos {range} días (ventana móvil, incluye hoy).
             </p>
           </div>
 
@@ -276,8 +276,8 @@ export default async function AnalyticsPage({
             <div>
               <h2 className="text-lg font-semibold">Tráfico y audiencia</h2>
               <p className="text-sm text-muted-foreground">
-                Fuente: Google Analytics 4. Los reportes estándar usan días
-                completos; “ahora” sale de Realtime.
+                Fuente: Google Analytics 4. Los reportes usan los últimos{' '}
+                {range} días completos (hasta ayer); “ahora” sale de Realtime.
               </p>
             </div>
             {ga4.configured ? (
@@ -349,7 +349,7 @@ export default async function AnalyticsPage({
                 <MetricCard
                   label="Activos 28 días"
                   value={formatNumber(ga4.active28Day)}
-                  hint={`1d: ${formatNumber(ga4.active1Day)} · 7d: ${formatNumber(ga4.active7Day)}`}
+                  hint={`Al cierre de ayer · 1d: ${formatNumber(ga4.active1Day)} · 7d: ${formatNumber(ga4.active7Day)}`}
                   icon={TrendingUp}
                 />
               </div>
@@ -526,7 +526,8 @@ export default async function AnalyticsPage({
             <h2 className="text-lg font-semibold">Postulaciones</h2>
             <p className="text-sm text-muted-foreground">
               Fuente: Supabase, agregando todas las cuentas con service role.
-              “En el rango” usa la fecha de postulación.
+              “En el rango” usa la fecha de postulación de los últimos {range}{' '}
+              días (incluye hoy).
             </p>
           </div>
 
