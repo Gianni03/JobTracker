@@ -511,6 +511,17 @@ export default function LandingPage() {
       <footer className="border-t py-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-5 text-sm text-muted-foreground sm:flex-row sm:px-8">
           <p>© {new Date().getFullYear()} JobTracker.</p>
+          <p className="font-semibold text-foreground">
+            Desarrollado por{' '}
+            <a
+              href="https://giannipasquinelli.com.ar/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-all duration-300 hover:text-primary hover:drop-shadow-[0_0_8px_rgba(224,122,95,0.8)]"
+            >
+              Gianni Pasquinelli
+            </a>
+          </p>
           <p>
             Hecho para ordenar la búsqueda.{' '}
             <Link
