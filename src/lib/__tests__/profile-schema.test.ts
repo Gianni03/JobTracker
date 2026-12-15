@@ -16,6 +16,27 @@ describe('profileSchema', () => {
   it('rejects an empty first name', () => {
     expect(profileSchema.safeParse({ firstName: '   ' }).success).toBe(false);
   });
+
+  it('defaults the ghosting threshold to 14 days and accepts every option', () => {
+    expect(profileSchema.parse({ firstName: 'Ana' }).ghostedThresholdDays).toBe(
+      14,
+    );
+    for (const days of [7, 14, 28, 35, 60]) {
+      expect(
+        profileSchema.parse({
+          firstName: 'Ana',
+          ghostedThresholdDays: String(days),
+        }).ghostedThresholdDays,
+      ).toBe(days);
+    }
+  });
+
+  it('rejects a ghosting threshold outside the offered options', () => {
+    expect(
+      profileSchema.safeParse({ firstName: 'Ana', ghostedThresholdDays: 30 })
+        .success,
+    ).toBe(false);
+  });
 });
 
 describe('passwordFormSchema', () => {

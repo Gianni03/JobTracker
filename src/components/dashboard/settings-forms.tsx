@@ -9,7 +9,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { GHOSTED_THRESHOLD_OPTIONS } from '@/lib/ghosting';
 import {
   passwordFormSchema,
   profileSchema,
@@ -22,12 +30,14 @@ interface SettingsFormsProps {
   firstName: string;
   lastName: string;
   email: string;
+  ghostedThresholdDays: number;
 }
 
 export function SettingsForms({
   firstName,
   lastName,
   email,
+  ghostedThresholdDays,
 }: SettingsFormsProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -36,8 +46,16 @@ export function SettingsForms({
 
   const profileForm = useForm<ProfileValues, unknown, ProfileOutput>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { firstName, lastName },
+    defaultValues: {
+      firstName,
+      lastName,
+      ghostedThresholdDays: String(ghostedThresholdDays),
+    },
   });
+
+  const ghostedThresholdValue = String(
+    profileForm.watch('ghostedThresholdDays') ?? ghostedThresholdDays,
+  );
 
   const passwordForm = useForm<PasswordFormValues>({
     resolver: zodResolver(passwordFormSchema),
@@ -64,6 +82,9 @@ export function SettingsForms({
       profileForm.reset({
         firstName: values.firstName,
         lastName: values.lastName ?? '',
+        ghostedThresholdDays: String(
+          values.ghostedThresholdDays ?? ghostedThresholdDays,
+        ),
       });
       router.refresh();
     });
@@ -139,6 +160,47 @@ export function SettingsForms({
               <p className="text-[0.8rem] text-muted-foreground">
                 El email no se puede cambiar por seguridad.
               </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Automatización</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="ghostedThresholdDays">
+                Marcar como Ghosted después de
+              </Label>
+              <Select
+                value={ghostedThresholdValue}
+                onValueChange={(value) =>
+                  profileForm.setValue('ghostedThresholdDays', value, {
+                    shouldValidate: true,
+                  })
+                }
+              >
+                <SelectTrigger id="ghostedThresholdDays">
+                  <SelectValue placeholder="Elegí una cantidad de días" />
+                </SelectTrigger>
+                <SelectContent>
+                  {GHOSTED_THRESHOLD_OPTIONS.map((days) => (
+                    <SelectItem key={days} value={String(days)}>
+                      {days} días
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[0.8rem] text-muted-foreground">
+                Las postulaciones en &quot;Aplicado&quot; con más días que la
+                opción elegida pasan automáticamente a &quot;Ghosted&quot;.
+              </p>
+              {profileForm.formState.errors.ghostedThresholdDays && (
+                <p className="text-sm text-destructive">
+                  {profileForm.formState.errors.ghostedThresholdDays.message}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
