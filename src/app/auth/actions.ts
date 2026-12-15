@@ -101,7 +101,7 @@ export async function updateProfile(input: unknown) {
     return { error: 'Tu sesión expiró. Volvé a iniciar sesión.' };
   }
 
-  const { firstName, lastName } = parsed.data;
+  const { firstName, lastName, ghostedThresholdDays } = parsed.data;
   const fullName = [firstName, lastName].filter(Boolean).join(' ');
 
   const { error } = await supabase.auth.updateUser({
@@ -110,6 +110,7 @@ export async function updateProfile(input: unknown) {
       first_name: firstName,
       last_name: lastName,
       full_name: fullName,
+      ghosted_threshold_days: ghostedThresholdDays,
     },
   });
 

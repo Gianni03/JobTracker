@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { SettingsForms } from '@/components/dashboard/settings-forms';
+import { resolveGhostedThresholdDays } from '@/lib/ghosting';
 
 // Ya no necesitamos recibir props, la página busca sus propios datos
 export default async function SettingsPage() {
@@ -25,6 +26,9 @@ export default async function SettingsPage() {
       String(user.user_metadata?.last_name ?? '').trim() ||
       nameParts.slice(1).join(' '),
     email: user.email || '',
+    ghostedThresholdDays: resolveGhostedThresholdDays(
+      user.user_metadata?.ghosted_threshold_days,
+    ),
   };
 
   return (
@@ -42,6 +46,7 @@ export default async function SettingsPage() {
         firstName={userData.firstName}
         lastName={userData.lastName}
         email={userData.email}
+        ghostedThresholdDays={userData.ghostedThresholdDays}
       />
     </div>
   );

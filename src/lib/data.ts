@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { getGhostedCutoffDate, resolveGhostedThresholdDays } from './ghosting';
 import type {
   Application,
   ApplicationCurrency,
@@ -36,23 +37,12 @@ type ApplicationRow = {
   updated_at?: string;
 };
 
-// Días después de los cuales una postulación en "Aplicado" pasa a "Ghosted"
-export const GHOSTED_THRESHOLD_DAYS = 14;
-
-export function getGhostedCutoffDate(now = new Date()): string {
-  const cutoff = new Date(now);
-  cutoff.setDate(cutoff.getDate() - GHOSTED_THRESHOLD_DAYS);
-
-  const year = cutoff.getFullYear();
-  const month = String(cutoff.getMonth() + 1).padStart(2, '0');
-  const day = String(cutoff.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-}
+export { getGhostedCutoffDate };
 
 /**
  * Marca como "Ghosted" las postulaciones que llevan demasiado tiempo en
- * "Aplicado" con un único UPDATE acotado al usuario actual.
+ * "Aplicado" con un único UPDATE acotado al usuario actual. El umbral en días
+ * se toma de la preferencia del usuario (7, 14, 28, 35 o 60) y por defecto es 14.
  */
 export async function autoMarkAsGhosted(): Promise<void> {
   const supabase = await createClient();
@@ -62,12 +52,16 @@ export async function autoMarkAsGhosted(): Promise<void> {
 
   if (!user) return;
 
+  const thresholdDays = resolveGhostedThresholdDays(
+    user.user_metadata?.ghosted_threshold_days,
+  );
+
   const { error } = await supabase
     .from('applications')
     .update({ status: 'Ghosted' })
     .eq('user_id', user.id)
     .eq('status', 'Aplicado')
-    .lte('date', getGhostedCutoffDate());
+    .lte('date', getGhostedCutoffDate(new Date(), thresholdDays));
 
   if (error) {
     console.error('Error auto-marking as ghosted:', error);

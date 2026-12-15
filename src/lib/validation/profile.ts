@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  DEFAULT_GHOSTED_THRESHOLD_DAYS,
+  isGhostedThresholdDays,
+} from '@/lib/ghosting';
 
 export const profileSchema = z.object({
   firstName: z
@@ -12,6 +16,13 @@ export const profileSchema = z.object({
     .max(80, 'El apellido es demasiado largo.')
     .optional()
     .default(''),
+  ghostedThresholdDays: z
+    .union([z.string(), z.number()])
+    .transform((value) => (typeof value === 'string' ? Number(value) : value))
+    .pipe(
+      z.number().refine(isGhostedThresholdDays, 'Elegí una opción válida.'),
+    )
+    .default(DEFAULT_GHOSTED_THRESHOLD_DAYS),
 });
 
 export type ProfileValues = z.input<typeof profileSchema>;
