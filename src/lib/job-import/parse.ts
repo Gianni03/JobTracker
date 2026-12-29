@@ -89,6 +89,156 @@ export function extractTitle(html: string): string | undefined {
   return match ? stripHtml(match[1]) : undefined;
 }
 
+const DESCRIPTION_HEADINGS = new Set([
+  'acerca del empleo',
+  'about the job',
+  'sobre el empleo',
+  'descripción del puesto',
+  'descripcion del puesto',
+]);
+
+function htmlToText(value: string): string {
+  const text = decodeHtmlEntities(
+    value
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<button[\s\S]*?<\/button>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/?(?:p|div|li|ul|ol|h[1-6]|section|tr|table)\b[^>]*>/gi, '\n')
+      .replace(/<\/?(?:strong|b|em|i|u|span|a|small|mark|code|sup|sub)\b[^>]*>/gi, '')
+      .replace(/<[^>]+>/g, ' '),
+  );
+
+  return text
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length > 0)
+    .join('\n');
+}
+
+function findElementByClass(
+  html: string,
+  className: string,
+): { tagName: string; start: number; openEnd: number } | null {
+  const tagRe = /<(div|section|article)\b[^>]*>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = tagRe.exec(html))) {
+    const classAttr = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(match[0]);
+    const classes = (classAttr?.[1] ?? classAttr?.[2] ?? '').split(/\s+/);
+
+    if (classes.includes(className)) {
+      return {
+        tagName: match[1].toLowerCase(),
+        start: match.index,
+        openEnd: match.index + match[0].length,
+      };
+    }
+  }
+
+  return null;
+}
+
+function extractElementInner(
+  html: string,
+  start: number,
+  tagName: string,
+  openEnd: number,
+): string | null {
+  const tagRe = new RegExp(`<(\\/?)(${tagName})\\b[^>]*>`, 'gi');
+  tagRe.lastIndex = start;
+  let depth = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = tagRe.exec(html))) {
+    if (match[1] === '/') {
+      depth -= 1;
+      if (depth === 0) return html.slice(openEnd, match.index);
+    } else if (!/\/>$/.test(match[0])) {
+      depth += 1;
+    }
+  }
+
+  return null;
+}
+
+function extractSectionByClass(html: string, className: string): string | null {
+  const element = findElementByClass(html, className);
+  if (!element) return null;
+
+  const inner = extractElementInner(
+    html,
+    element.start,
+    element.tagName,
+    element.openEnd,
+  );
+
+  return inner && htmlToText(inner) ? inner : null;
+}
+
+function findSectionEnd(html: string, start: number, level: number): number {
+  const headingRe = /<h([1-6])\b[^>]*>/gi;
+  headingRe.lastIndex = start;
+  let match: RegExpExecArray | null;
+
+  while ((match = headingRe.exec(html))) {
+    if (Number(match[1]) <= level) return match.index;
+  }
+
+  const bodyEnd = html.toLowerCase().indexOf('</body>', start);
+  return bodyEnd === -1 ? html.length : bodyEnd;
+}
+
+function extractHeadingDescription(html: string): string | null {
+  const headingRe = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = headingRe.exec(html))) {
+    const heading = stripHtml(match[2])
+      .replace(/[:\s]+$/g, '')
+      .toLowerCase();
+
+    if (!DESCRIPTION_HEADINGS.has(heading)) continue;
+
+    const afterHeading = match.index + match[0].length;
+    const level = Number(match[1]);
+    const containerRe = /<(div|section|article)\b[^>]*>/gi;
+    containerRe.lastIndex = afterHeading;
+    const container = containerRe.exec(html);
+
+    if (container && !stripHtml(html.slice(afterHeading, container.index))) {
+      const inner = extractElementInner(
+        html,
+        container.index,
+        container[1].toLowerCase(),
+        container.index + container[0].length,
+      );
+
+      if (inner && htmlToText(inner)) return inner;
+    }
+
+    const fallback = html.slice(
+      afterHeading,
+      findSectionEnd(html, afterHeading, level),
+    );
+    if (htmlToText(fallback)) return fallback;
+  }
+
+  return null;
+}
+
+function extractDescriptionSection(html: string): string | undefined {
+  const section =
+    extractSectionByClass(html, 'show-more-less-html__markup') ??
+    extractSectionByClass(html, 'description__text') ??
+    extractHeadingDescription(html);
+
+  if (!section) return undefined;
+
+  const text = htmlToText(section);
+  return text.slice(0, 10000) || undefined;
+}
+
 export function extractJsonLd(html: string): unknown[] {
   const values: unknown[] = [];
   const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
@@ -352,14 +502,23 @@ export function parseJobImport(html: string, sourceUrl: string): ImportedJob {
     titleGuess.company ??
     (siteName && !isJobBoardName(siteName) ? siteName : undefined);
 
-  const rawDescription =
-    asString(posting?.description) ??
+  const jsonLdDescription = asString(posting?.description);
+  const metaDescription =
     meta['og:description'] ??
     meta['twitter:description'] ??
     meta['description'];
-  const description = rawDescription
-    ? stripHtml(rawDescription).slice(0, 10000) || undefined
-    : undefined;
+  const sectionDescription =
+    inferPlatform(sourceUrl) === 'LinkedIn'
+      ? extractDescriptionSection(html)
+      : undefined;
+  const description =
+    (jsonLdDescription
+      ? stripHtml(jsonLdDescription).slice(0, 10000)
+      : sectionDescription ??
+        (metaDescription
+          ? stripHtml(metaDescription).slice(0, 10000)
+          : '')) || undefined;
+
 
   return {
     company: company?.slice(0, 200),

@@ -152,6 +152,133 @@ describe('parseJobImport', () => {
     expect(job.company).toBe('Gamma');
   });
 
+  it('extracts the full LinkedIn job description section instead of the meta blurb', () => {
+    const html = `
+      <html>
+        <head>
+          <meta property="og:title" content="Sr Frontend Engineer | Coderio | LinkedIn" />
+          <meta property="og:description" content="Solicita el puesto de Sr Frontend Engineer en Coderio: Consulta responsabilidades." />
+        </head>
+        <body>
+          <div class="decorated-job-posting__details">
+            <section class="core-section-container description">
+              <div class="description__text description__text--rich">
+                <section class="show-more-less-html">
+                  <div class="show-more-less-html__markup relative overflow-hidden">
+                    About Us<br><br>We build <strong>tools</strong>.<ul><li>React</li><li>TypeScript</li></ul>
+                  </div>
+                  <button class="show-more-less-html__button">Show more</button>
+                </section>
+              </div>
+            </section>
+          </div>
+          <section class="similar-jobs">
+            <div class="show-more-less-html__markup">Other job</div>
+          </section>
+        </body>
+      </html>
+    `;
+
+    const job = parseJobImport(html, 'https://www.linkedin.com/jobs/view/1');
+
+    expect(job.description).toBe(
+      'About Us\nWe build tools.\nReact\nTypeScript',
+    );
+  });
+
+  it('extracts the description inside the Acerca del empleo heading', () => {
+    const html = `
+      <html>
+        <head>
+          <meta property="og:description" content="Resumen corto que aparece antes." />
+        </head>
+        <body>
+          <h2 class="section-title">Acerca del empleo</h2>
+          <div class="content">
+            <p>Desarrollar APIs.</p>
+            <p>Node y Postgres.</p>
+          </div>
+          <h2 class="section-title">Empleos similares</h2>
+          <div>Otro empleo</div>
+        </body>
+      </html>
+    `;
+
+    const job = parseJobImport(html, 'https://www.linkedin.com/jobs/view/2');
+
+    expect(job.description).toBe('Desarrollar APIs.\nNode y Postgres.');
+  });
+
+  it('extracts heading description without a container element', () => {
+    const html = `<meta property="og:description" content="META"/><h2>About the job</h2><p>Only paragraph</p>`;
+    expect(
+      parseJobImport(html, 'https://www.linkedin.com/jobs/view/1').description,
+    ).toBe('Only paragraph');
+  });
+
+  it('does not use description sections on non-LinkedIn hosts', () => {
+    const html = `<meta property="og:description" content="META"/><div class="show-more-less-html__markup">OTHER</div>`;
+    expect(
+      parseJobImport(html, 'https://careers.acme.com/jobs/1').description,
+    ).toBe('META');
+  });
+
+  it('missing closing tag falls back to og:description', () => {
+    const html = `<meta property="og:description" content="META"/><div class="show-more-less-html__markup">Unclosed`;
+    expect(
+      parseJobImport(html, 'https://www.linkedin.com/jobs/view/1').description,
+    ).toBe('META');
+  });
+
+  it('caps section description at 10000 chars', () => {
+    const html = `<div class="show-more-less-html__markup">${'x'.repeat(12000)}</div>`;
+    expect(
+      parseJobImport(html, 'https://www.linkedin.com/jobs/view/1').description,
+    ).toHaveLength(10000);
+  });
+
+  it('extracts heading description with intro text before the container', () => {
+    const html = `<meta property="og:description" content="META"/><h2>About the job</h2>Intro text<div><p>Body</p></div><h2>Similar jobs</h2><div>Other</div>`;
+    expect(
+      parseJobImport(html, 'https://www.linkedin.com/jobs/view/1').description,
+    ).toBe('Intro text\nBody');
+  });
+
+  it('ignores description heading markers on non-LinkedIn hosts', () => {
+    const html = `<meta property="og:description" content="META"/><h2>About the job</h2><p>OTHER</p>`;
+    expect(
+      parseJobImport(html, 'https://careers.acme.com/jobs/1').description,
+    ).toBe('META');
+  });
+
+  it('does not end a heading section at a nested lower heading', () => {
+    const html = `<h2>About the job</h2><p>Intro</p><h3>Requirements</h3><p>Reqs</p><h2>Similar jobs</h2><p>Other</p>`;
+    expect(
+      parseJobImport(html, 'https://www.linkedin.com/jobs/view/1').description,
+    ).toBe('Intro\nRequirements\nReqs');
+  });
+
+  it('handles an unclosed container under the description heading', () => {
+    const html = `<meta property="og:description" content="META"/><h2>Acerca del empleo</h2><div><p>Unclosed body</p>`;
+    expect(
+      parseJobImport(html, 'https://www.linkedin.com/jobs/view/1').description,
+    ).toBe('Unclosed body');
+  });
+
+  it('bounds a heading section at the end of the body', () => {
+    const html = `<h2>About the job</h2><p>Tail</p></body><p>AFTER BODY</p>`;
+    expect(
+      parseJobImport(html, 'https://www.linkedin.com/jobs/view/1').description,
+    ).toBe('Tail');
+  });
+
+  it('excludes a sibling section after the heading container', () => {
+    const html = `<h2>About the job</h2><div><p>Body</p></div><section><p>Sibling</p></section>`;
+    expect(
+      parseJobImport(html, 'https://www.linkedin.com/jobs/view/1').description,
+    ).toBe('Body');
+  });
+
   it('never uses a job board name as the company', () => {
     const html = `
       <meta property="og:title" content="Platform Engineer" />
